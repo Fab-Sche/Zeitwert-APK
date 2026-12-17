@@ -1,0 +1,31 @@
+name: APK aus ZIP bauen
+on:
+  push:
+    paths: ['*.zip']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZIP entpacken
+        id: z
+        run: |
+          ZIP=$(ls *.zip | sort | tail -n 1)
+          echo "Verwende $ZIP"
+          mkdir work && unzip -q "$ZIP" -d work
+          DIR=$(dirname "$(find work -name settings.gradle | head -n 1)")
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: APK bauen
+        working-directory: ${{ steps.z.outputs.dir }}
+        run: gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZeitWert-APK
+          path: ${{ steps.z.outputs.dir }}/app/build/outputs/apk/debug/*.apk
